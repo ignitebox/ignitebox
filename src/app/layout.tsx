@@ -14,6 +14,17 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "IgniteBox - Coming Soon",
   description: "Think Outside the Box, Ignite Innovation.",
+  openGraph: {
+    images: [
+      {
+        url: '/images/IgniteBox.png',   // Your Open Graph image URL here
+        width: 1200,                   // Recommended size for OG images
+        height: 630,
+        alt: 'IgniteBox - Coming Soon',
+        type: 'image/png'
+      }
+    ]
+  },
   icons: {
     icon: [
       { url: '/favicon/favicon.ico' },
