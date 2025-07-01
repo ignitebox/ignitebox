@@ -7,11 +7,10 @@ import { FC, JSX, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { isProduction } from "@/shared/constants/constants";
 
 const Cube: FC = (): JSX.Element => {
     const mixerRef = useRef<THREE.AnimationMixer | null>(null);
-    const { scene, animations } = useGLTF(isProduction ? "/ignitebox/models/cube.glb" : "/models/cube.glb");
+    const { scene, animations } = useGLTF("/models/cube.glb");
     const [shouldAnimate, setShouldAnimate] = useState(true);
 
     // Handle browser/tab visibility and focus
