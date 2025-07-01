@@ -17,8 +17,8 @@ export const metadata: Metadata = {
   openGraph: {
     images: [
       {
-        url: '/images/IgniteBox.png',   // Your Open Graph image URL here
-        width: 1200,                   // Recommended size for OG images
+        url: '/images/IgniteBox.png',
+        width: 1200,
         height: 630,
         alt: 'IgniteBox - Coming Soon',
         type: 'image/png'
