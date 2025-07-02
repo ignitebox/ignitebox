@@ -125,7 +125,7 @@ const Loader: FC<Props> = ({ timing = 8000 }): JSX.Element => {
                 <div className="text-8xl font-medium z-90" animation-id="text">{counter}%</div>
                 <div className="absolute w-full h-0 left-0 bottom-0" animation-id="box">
                     <div className="absolute w-1/2 h-full top-0 left-0">
-                        <div className="absolute w-full h-full bg-white top-0 left-0 overflow-hidden before:rounded-tl-[180px] before:rounded-br-[180px] before:absolute before:h-full before:w-full before:bg-[linear-gradient(0deg,#2979FF,#F34823)] before:transition-opacity before:duration-500 before:ease-in-out before:opacity-0" animation-id="I"></div>
+                        <div className="absolute w-full h-full bg-white top-0 left-0 overflow-hidden before:rounded-tl-[180px] before:rounded-br-[180px] before:absolute before:h-full before:w-full before:bg-[linear-gradient(0deg,#F34823,#2979FF)] before:transition-opacity before:duration-500 before:ease-in-out before:opacity-0" animation-id="I"></div>
                     </div>
                     <div className="absolute w-1/2 h-full top-0 right-0">
                         <div className="absolute w-full h-full bg-white top-0 left-0" animation-id="I2"></div>
