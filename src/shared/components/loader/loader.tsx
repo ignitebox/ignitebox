@@ -1,136 +1,227 @@
 "use client";
 
 // React
-import { FC, JSX, useLayoutEffect, useRef, useState, useEffect } from 'react';
+import { FC, JSX, useLayoutEffect, useRef, useMemo } from 'react';
 
 // Types
 import { LoaderProps as Props } from './loader.types';
 
 const Loader: FC<Props> = ({ timing = 8000 }): JSX.Element => {
-    const loader = useRef<HTMLDivElement>(null);
-    const [counter, setCounter] = useState(0);
+    const totalPhases = 8;
+    const fastPhaseCount = 4;
+    const fastSpeedMultiplier = 4;
+    const slowPhaseCount = totalPhases - fastPhaseCount;
 
-    useLayoutEffect(() => {
-        const fraction = timing / 8;
-        const lineIds: Array<string> = ['line-1', 'line-2', 'line-3', 'line-4', 'box', 'I', 'I2', 'text', 'O',];
-        let timeout: NodeJS.Timeout | null = null;
+    /**
+     * Phase durations are weighted so that fast phases are quicker.
+     * For example:
+     * - If you have 4 fast and 4 slow phases, and fast ones are 2x quicker,
+     *   the total weights are: 4*(1/2) + 4*(1) = 2 + 4 = 6 units
+     */
+    const totalWeightedUnits =
+        (fastPhaseCount / fastSpeedMultiplier) + slowPhaseCount;
 
-        lineIds.forEach((id, idx) => {
-            const line = loader.current?.querySelector(`[animation-id="${id}"]`);
-            if (line) {
-                if (lineIds[idx] === 'line-1') {
-                    line.setAttribute('style', `transition: all ${fraction}ms ease-in-out ${fraction * idx}ms;`);
-                    line.classList.add('h-full');
-                    setTimeout(() => {
-                        line.classList.add('hidden');
-                    }, fraction * 5);
-                } else if (lineIds[idx] === 'line-2') {
-                    line.setAttribute('style', `transition: all ${fraction}ms ease-in-out ${fraction * (idx)}ms;`);
-                    line.classList.add('w-full');
-                    setTimeout(() => {
-                        line.classList.add('hidden');
-                    }, fraction * 5);
-                } else if (lineIds[idx] === 'line-3') {
-                    line.setAttribute('style', `transition: all ${fraction}ms ease-in-out ${fraction * idx}ms;`);
-                    line.classList.add('h-full');
-                    setTimeout(() => {
-                        line.classList.add('hidden');
-                    }, fraction * 5);
-                } else if (lineIds[idx] === 'line-4') {
-                    line.setAttribute('style', `transition: all ${fraction}ms ease-in-out ${fraction * (idx)}ms;`);
-                    line.classList.add('w-full');
-                    setTimeout(() => {
-                        line.classList.add('hidden');
-                    }, fraction * 5);
-                } else if (lineIds[idx] === 'text') {
-                    line.setAttribute('style', `transition: all ${fraction}ms ease-in-out ${fraction * (idx - 2.5)}ms;`);
-                    line.classList.add('text-black');
-                    timeout = setTimeout(() => {
-                        line.setAttribute('style', `transition: all .1s ease-in-out;`);
-                        line.classList.add('opacity-0');
-                    }, fraction * 4);
-                } else if (lineIds[idx] === 'box') {
-                    line.setAttribute('style', `transition: all ${fraction}ms ease-in-out ${fraction * idx}ms;`);
-                    line.classList.add('h-full');
-                } else if (lineIds[idx] === 'I') {
-                    line.setAttribute('style', `transition: all ${fraction}ms ease-in-out ${fraction * (idx)}ms; border-top-left-radius: 180px; border-bottom-right-radius: 180px;`);
-                    line.setAttribute('style', `transition: all ${fraction}ms ease-in-out ${fraction * (idx)}ms; border-top-left-radius: 180px; border-bottom-right-radius: 180px;`);
-                    line.parentElement?.setAttribute('style', `width:33%; transition: all ${fraction}ms ease-in-out ${fraction * (idx)}ms;`);
+    const timePerUnit = timing / totalWeightedUnits;
 
-                    setTimeout(() => {
-                        const i = loader.current?.querySelector(`[animation-id="I"]`);
+    // So, the actual duration of each fast or slow phase:
+    const fastPhaseDuration = timePerUnit / fastSpeedMultiplier;
+    const slowPhaseDuration = timePerUnit;
 
-                        if (i) {
-                            i.classList.add('before:opacity-100');
-                            i.classList.add('transition-none');
-                            i.classList.add('opacity-0');
-                        }
-                    }, fraction * (idx + 1));
+    // Progress bar will only animate during the fast phases
+    const progressDuration = fastPhaseDuration * fastPhaseCount;
 
-                } else if (lineIds[idx] === 'I2') {
-                    line.setAttribute('style', `width:60%; transition: all ${fraction}ms ease-in-out ${fraction * (idx - 1)}ms;`);
-                    line.parentElement?.setAttribute('style', `width:57%; transition: all ${fraction}ms ease-in-out ${fraction * (idx - 1)}ms;`);
-                } else if (lineIds[idx] === 'O') {
-                    line.setAttribute('style', `transition: all ${fraction}ms ease-in-out ${fraction * (idx - 3)}ms;`);
-                    line.classList.add('opacity-100');
+    // Refs to track animation state
+    const requestRef = useRef<number | null>(null);
+    const startTimeRef = useRef<number | null>(null);
+    const currentPhaseRef = useRef(0);
+    const progressRef = useRef(0);
 
-                }
-            }
-        });
+    // DOM refs to control display if needed
+    const boxRef = useRef<HTMLDivElement | null>(null);
 
+    // Build the actual list of durations per phase
+    const phaseDurations = useMemo(() => {
+        return Array.from({ length: totalPhases }, (_, i) =>
+            i < fastPhaseCount ? fastPhaseDuration : slowPhaseDuration
+        );
+    }, [fastPhaseCount, totalPhases, fastPhaseDuration, slowPhaseDuration]);
 
-        setTimeout(() => {
-            const box = loader.current?.querySelector(`[animation-id="box"]`);
-            if (box) {
-                box.parentElement?.parentElement?.classList.add('transition', 'duration-1000', 'ease-out', 'opacity-0', 'pointer-events-none');
-            }
-        }, timing);
+    // Calculate when each phase should start (cumulative sum)
+    const phaseEndTimes = useMemo(() => {
+        const result: number[] = [];
+        phaseDurations.reduce((acc, dur) => {
+            const newTime = acc + dur;
+            result.push(newTime);
+            return newTime;
+        }, 0);
+        return result;
+    }, [phaseDurations]);
 
-
-        return () => {
-            if (timeout) {
-                clearTimeout(timeout);
+    /**
+     * Determine which phase we’re currently in, based on elapsed time
+     */
+    const getCurrentPhase = (elapsed: number): number => {
+        for (let i = 0; i < phaseEndTimes.length; i++) {
+            if (elapsed < phaseEndTimes[i]) {
+                return i + 1; // phase numbers start at 1
             }
         }
-    }, [timing]);
+        return totalPhases;
+    };
 
-    // Counter animation
-    useEffect(() => {
-        const fraction = timing / 8;
-        const duration = fraction * 4;
-        const intervalTime = 300;
-        const steps = Math.floor(duration / intervalTime);
-        let current = 0;
-        let step = 0;
+    /**
+     * Main animation loop
+     */
+    const animate = (timestamp: number) => {
+        if (startTimeRef.current === null) {
+            startTimeRef.current = timestamp;
+        }
 
-        const interval = setInterval(() => {
-            step++;
-            current = Math.min(100, Math.round((step / steps) * 100));
-            setCounter(current);
-            if (current >= 100) {
-                clearInterval(interval);
+        const elapsed = timestamp - startTimeRef.current;
+        const currentPhase = getCurrentPhase(elapsed);
+
+        // If we’ve entered a new phase, notify
+        if (currentPhase !== currentPhaseRef.current) {
+            currentPhaseRef.current = currentPhase;
+            onPhaseChange(currentPhase);
+        }
+
+        // Update the progress display during the fast phase period
+        if (elapsed <= progressDuration) {
+            const percent = Math.min((elapsed / progressDuration) * 100, 100);
+            progressRef.current = percent;
+            updateProgressDisplay(percent);
+        } else {
+            progressRef.current = 100;
+        }
+
+        // Continue animation loop if time hasn't expired
+        if (elapsed < timing) {
+            requestRef.current = requestAnimationFrame(animate);
+        }
+    };
+
+    /**
+     * What to do when a new phase starts
+     */
+    const onPhaseChange = (phase: number) => {
+        // This can be customized to your logic
+        const counter = boxRef.current?.querySelector('[animation-id="0"]');
+
+        const lineOne = boxRef.current?.querySelector('[animation-id="1"]');
+        const lineTow = boxRef.current?.querySelector('[animation-id="2"]');
+        const lineThree = boxRef.current?.querySelector('[animation-id="3"]');
+        const lineFour = boxRef.current?.querySelector('[animation-id="4"]');
+
+        const letterI = boxRef.current?.querySelector('[animation-id="5"]')
+        const letterI2 = boxRef.current?.querySelector('[animation-id="6"]')
+
+        const O = boxRef.current?.querySelector('[animation-id="7"]');
+
+        const box = boxRef.current?.querySelector('[animation-id="8"]')
+
+        const gradient = boxRef.current?.querySelector('[animation-id="9"]')
+
+        switch (phase) {
+            case 1:
+                lineOne?.setAttribute("style", `height:100%; transition: all ${phaseDurations[0]}ms linear`);
+                break;
+            case 2:
+                lineTow?.setAttribute("style", `width:100%; transition: all ${phaseDurations[1]}ms linear`);
+                break;
+            case 3:
+                lineThree?.setAttribute("style", `height:100%; transition: all ${phaseDurations[2]}ms linear`);
+                break;
+            case 4:
+                lineFour?.setAttribute("style", `width:100%; transition: all ${phaseDurations[3]}ms linear`);
+                break;
+            case 5:
+                letterI?.setAttribute("style", `height:100%; transition: all ${phaseDurations[4]}ms ease-in`);
+                letterI2?.setAttribute("style", `height:100%; transition: all ${phaseDurations[4]}ms ease-in`);
+                break;
+            case 6:
+                counter?.setAttribute("style", "display:none;");
+                lineOne?.setAttribute("style", "display:none;");
+                lineTow?.setAttribute("style", "display:none;");
+                lineThree?.setAttribute("style", "display:none;");
+                lineFour?.setAttribute("style", "display:none;");
+
+                box?.setAttribute("style", `width:100%; height:100%; transition: all ${phaseDurations[5]}ms cubic-bezier(0.83,0.0,0.07,1.67);`);
+
+                letterI?.setAttribute("style", `width:35%; height:100%; transition: all ${phaseDurations[5]}ms cubic-bezier(0.83,-0.67,0.07,1.67);`);
+                letterI2?.setAttribute("style", `width:35%; height:100%; right:20%; transition: all ${phaseDurations[5]}ms cubic-bezier(0.83,-0.67,0.07,1.67);`);
+                O?.setAttribute("style", `width:50%; height:50%; right:0; opacity:1; scale:1; transition: all ${phaseDurations[5]}ms cubic-bezier(0.83,-0.67,0.07,1);`);
+                letterI?.setAttribute("style", `border-top-left-radius: 180px 180px; border-bottom-right-radius: 180px 180px; width:35%; height:100%; transition: all ${phaseDurations[5]}ms cubic-bezier(0.83,-0.67,0.07,1.67);`);
+                gradient?.setAttribute("style", `opacity:1; transition: all ${phaseDurations[5]}ms cubic-bezier(0.83,-0.67,0.07,1);`);
+                break;
+            case 7:
+                break;
+            case 8:
+                boxRef.current?.setAttribute("style", `transform:translateY(-100%); opacity:0; transition: all ${phaseDurations[7]}ms cubic-bezier(0.83,0.0,0.07,1); ${phaseDurations[7]}ms`);
+                break;
+            default:
+                return
+        }
+    };
+
+    /**
+     * Update the visual progress bar or counter
+     */
+    const updateProgressDisplay = (progress: number) => {
+        const counter = boxRef.current?.querySelector('[animation-id="0"]');
+
+        if (counter) {
+            counter.innerHTML = `${Math.ceil(progress)}%`;
+        }
+    };
+
+    /**
+     * Start animation on mount
+     */
+    useLayoutEffect(() => {
+        requestRef.current = requestAnimationFrame(animate);
+
+        return () => {
+            if (requestRef.current) {
+                cancelAnimationFrame(requestRef.current);
             }
-        }, intervalTime);
-
-        return () => clearInterval(interval);
-    }, [timing]);
+        };
+    }, [phaseEndTimes, progressDuration]);
 
     return (
-        <div className="fixed inset-0 z-100 w-dvw h-dvh flex items-center justify-center bg-black p-7">
-            <div className="flex justify-center items-center relative w-full aspect-[500/417] max-w-[500px]" ref={loader}>
-                <div className="absolute transition w-2.5 h-0 bg-white bottom-0 left-0" animation-id="line-1"></div>
-                <div className="absolute transition w-0 h-2.5 bg-white top-0 left-0" animation-id="line-2"></div>
-                <div className="absolute transition w-2.5 h-0 bg-white top-0 right-0" animation-id="line-3"></div>
-                <div className="absolute transition w-0 h-2.5 bg-white bottom-0 right-0 rotate-180" animation-id="line-4"></div>
-                <div className="text-8xl font-medium z-90" animation-id="text">{counter}%</div>
-                <div className="absolute w-full h-0 left-0 bottom-0" animation-id="box">
-                    <div className="absolute w-1/2 h-full top-0 left-0">
-                        <div className="absolute w-full h-full bg-white top-0 left-0 overflow-hidden before:rounded-tl-[180px] before:rounded-br-[180px] before:absolute before:h-full before:w-full before:bg-[linear-gradient(0deg,#F34823,#2979FF)] before:transition-opacity before:duration-500 before:ease-in-out before:opacity-0" animation-id="I"></div>
+        <div className="fixed top-0 left-0 z-100 w-full h-full bg-black flex justify-center items-center" ref={boxRef}>
+            <div className="flex w-full h-full justify-center items-center p-4">
+                <div className="relative aspect-[500/417] w-full max-w-[150px]">
+
+                    <div className="absolute top-1/2 left-1/2 -translate-1/2 flex justify-center items-center w-full h-full" animation-id="8">
+
+                        {/* Line 1 */}
+                        <div className="absolute w-2.5 h-0 bg-white bottom-0 left-0" animation-id="1"></div>
+
+                        {/* Line 2 */}
+                        <div className="absolute w-0 h-2.5 bg-white top-0 left-0" animation-id="2"></div>
+
+                        {/* Line 3 */}
+                        <div className="absolute w-2.5 h-0 bg-white top-0 right-0" animation-id="3"></div>
+
+                        {/* Line 4 */}
+                        <div className="absolute w-0 h-2.5 bg-white bottom-0 right-0 rotate-180" animation-id="4"></div>
+
+                        {/* Percentage */}
+                        <div className="text-4xl font-medium z-90" animation-id="0">0%</div>
+
+                        {/* I */}
+                        <div className="absolute w-full h-0 bg-white left-0 bottom-0 overflow-hidden" animation-id="5">
+                            <div className="w-full h-full bg-[linear-gradient(0deg,#F34823,#2979FF)] rounded-tl-[180px] rounded-br-[180px] opacity-0" animation-id="9"></div>
+                        </div>
+
+                        {/* I2 */}
+                        <div className="absolute w-full h-0 bg-white right-0 bottom-0" animation-id="6"></div>
+
+                        {/* O */}
+                        <div className="absolute w-1/2 h-1/2 scale-0 bg-white bottom-0 right-0 rounded-full opacity-0 z-10" animation-id="7"></div>
                     </div>
-                    <div className="absolute w-1/2 h-full top-0 right-0">
-                        <div className="absolute w-full h-full bg-white top-0 left-0" animation-id="I2"></div>
-                        <div className="absolute w-[86.5%] h-[60%] bg-white bottom-0 right-0 rounded-full opacity-0" animation-id="O"></div>
-                    </div>
+
                 </div>
             </div>
         </div>
